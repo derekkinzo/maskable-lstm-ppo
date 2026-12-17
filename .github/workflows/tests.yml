@@ -1,0 +1,42 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"  # weekly, against the libraries' main branches
+  workflow_dispatch:
+
+jobs:
+  release:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
+        sb3: ["2.8.0", "2.9.2"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install "stable-baselines3==${{ matrix.sb3 }}" "sb3-contrib==${{ matrix.sb3 }}" -e ".[tests]" ruff==0.17.7
+      - run: ruff check . && ruff format --check .
+      - run: pytest -q
+
+  main:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: >-
+          pip install -e ".[tests]"
+          "stable-baselines3 @ git+https://github.com/DLR-RM/stable-baselines3"
+          "sb3-contrib @ git+https://github.com/Stable-Baselines-Team/stable-baselines3-contrib"
+      - run: pytest -q
